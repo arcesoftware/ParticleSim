@@ -51,7 +51,7 @@ build cmake_object_order_depends_target_ParticleSim: phony || .
 
 build CMakeFiles\ParticleSim.dir\main.cpp.obj: CXX_COMPILER__ParticleSim_unscanned_Debug C$:\Users\jarc5624.GLOBAL\Documents\C++\ParticleSim\main.cpp || cmake_object_order_depends_target_ParticleSim
   CONFIG = Debug
-  FLAGS = /DWIN32 /D_WINDOWS /W3 /GR /EHsc /MDd /Zi /Ob0 /Od /RTC1 -MDd
+  FLAGS = /DWIN32 /D_WINDOWS /W3 /GR /EHsc /MDd /Zi /Ob0 /Od /RTC1 -std:c++17 -MDd
   INCLUDES = -IC:\SDL3\include
   OBJECT_DIR = CMakeFiles\ParticleSim.dir
   OBJECT_FILE_DIR = CMakeFiles\ParticleSim.dir

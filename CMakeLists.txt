@@ -5,7 +5,8 @@ project(ParticleSim)
 set(SDL3_INCLUDE_DIR "C:/SDL3/include") 
 set(SDL3_LIB_DIR "C:/SDL3/lib/x64")
 set(SDL3_DLL_PATH "C:/SDL3/lib/x64/SDL3.dll")
-
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
 # 2. Define the Executable
 add_executable(${PROJECT_NAME} main.cpp)
 

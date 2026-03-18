@@ -2,14 +2,11 @@
 #include <vector>
 #include <random>
 #include <cmath>
-#include <algorithm>
 
-// Global dimensions that update on resize
-int windowWidth = 1000;
-int windowHeight = 800;
+const int WIDTH = 1000;
+const int HEIGHT = 800;
 const int PARTICLE_COUNT = 1500;
 const int COLORS_COUNT = 4;
-const float PADDING = 50.0f; // The "No-Go" zone at the edges
 
 struct Particle {
     float x, y;
@@ -17,6 +14,8 @@ struct Particle {
     int color;
 };
 
+// This matrix defines how colors interact
+// Positive = Attraction, Negative = Repulsion
 float interactionMatrix[COLORS_COUNT][COLORS_COUNT];
 
 void RandomizeRules() {
@@ -29,55 +28,43 @@ void RandomizeRules() {
     }
 }
 
-void ApplyForces(Particle& p1, const std::vector<Particle>& particles, float delta) {
-    // 1. Particle-to-Particle Interactions
-    for (const auto& p2 : particles) {
-        if (&p1 == &p2) continue;
+void ApplyForce(Particle& p1, const Particle& p2, float delta) {
+    float dx = p2.x - p1.x;
+    float dy = p2.y - p1.y;
 
-        float dx = p2.x - p1.x;
-        float dy = p2.y - p1.y;
-        float d2 = dx * dx + dy * dy;
-        float r = 80.0f; 
+    // Calculate distance squared for performance
+    float d2 = dx * dx + dy * dy;
+    float r = 80.0f; // Interaction radius
 
-        if (d2 > 0 && d2 < r * r) {
-            float d = std::sqrt(d2);
-            float force = 0;
-            
-            if (d < 20.0f) {
-                force = (d / 20.0f) - 1.0f; // Strong repulsion if too close
-            } else {
-                float strength = interactionMatrix[p1.color][p2.color];
-                force = strength * (1.0f - std::abs(2.0f * d - r - 20.0f) / (r - 20.0f));
-            }
+    if (d2 > 0 && d2 < r * r) {
+        float d = std::sqrt(d2);
+        float force = 0;
 
-            p1.vx += (dx / d) * force * 40.0f * delta;
-            p1.vy += (dy / d) * force * 40.0f * delta;
+        // The Force Curve:
+        // 1. If very close, strong repulsion (prevents overlapping)
+        // 2. Otherwise, use the interaction matrix
+        if (d < 20.0f) {
+            force = (d / 20.0f) - 1.0f;
         }
+        else {
+            float strength = interactionMatrix[p1.color][p2.color];
+            force = strength * (1.0f - std::abs(2.0f * d - r - 20.0f) / (r - 20.0f));
+        }
+
+        p1.vx += (dx / d) * force * 50.0f * delta;
+        p1.vy += (dy / d) * force * 50.0f * delta;
     }
-
-    // 2. Boundary Avoidance (The Padding Logic)
-    float steerStrength = 100.0f * delta;
-    if (p1.x < PADDING) p1.vx += steerStrength;
-    if (p1.x > windowWidth - PADDING) p1.vx -= steerStrength;
-    if (p1.y < PADDING) p1.vy += steerStrength;
-    if (p1.y > windowHeight - PADDING) p1.vy -= steerStrength;
-
-    // Hard clamp to ensure they never actually leave the window
-    p1.x = std::clamp(p1.x, 0.0f, (float)windowWidth);
-    p1.y = std::clamp(p1.y, 0.0f, (float)windowHeight);
 }
 
 int main(int argc, char* argv[]) {
     SDL_Init(SDL_INIT_VIDEO);
-
-    // Added SDL_WINDOW_RESIZABLE flag
-    SDL_Window* window = SDL_CreateWindow("Digital Biome: Resizeable", windowWidth, windowHeight, SDL_WINDOW_RESIZABLE);
+    SDL_Window* window = SDL_CreateWindow("Particle Life: Digital Biome", WIDTH, HEIGHT, 0);
     SDL_Renderer* renderer = SDL_CreateRenderer(window, NULL);
 
     std::vector<Particle> particles;
     std::mt19937 rng(std::random_device{}());
-    std::uniform_real_distribution<float> posX(PADDING, windowWidth - PADDING);
-    std::uniform_real_distribution<float> posY(PADDING, windowHeight - PADDING);
+    std::uniform_real_distribution<float> posX(0, WIDTH);
+    std::uniform_real_distribution<float> posY(0, HEIGHT);
     std::uniform_int_distribution<int> col(0, COLORS_COUNT - 1);
 
     for (int i = 0; i < PARTICLE_COUNT; i++) {
@@ -90,47 +77,45 @@ int main(int argc, char* argv[]) {
     SDL_Event event;
     Uint64 lastTime = SDL_GetTicksNS();
 
+    // Color Palette for the 4 species
     SDL_Color palette[4] = {
-        {255, 80, 80, 255}, {80, 255, 80, 255}, {80, 150, 255, 255}, {255, 255, 100, 255}
+        {255, 50, 50, 255},   // Red
+        {50, 255, 50, 255},   // Green
+        {50, 100, 255, 255},  // Blue
+        {255, 255, 100, 255}  // Yellow
     };
 
     while (running) {
         while (SDL_PollEvent(&event)) {
             if (event.type == SDL_EVENT_QUIT) running = false;
-            
-            // Catching the Resize Event
-            if (event.type == SDL_EVENT_WINDOW_RESIZED) {
-                windowWidth = event.window.data1;
-                windowHeight = event.window.data2;
-                SDL_Log("Window Resized to: %d x %d", windowWidth, windowHeight);
-            }
-
-            if (event.type == SDL_EVENT_KEYDOWN) RandomizeRules();
+            if (event.type == SDL_EVENT_KEY_DOWN) RandomizeRules(); // Press any key to mutate the biome!
         }
 
         Uint64 currentTime = SDL_GetTicksNS();
         float dt = (float)(currentTime - lastTime) / 1000000000.0f;
         lastTime = currentTime;
-        if (dt > 0.1f) dt = 0.1f;
 
-        // Update Physics
-        for (auto& p : particles) {
-            ApplyForces(p, particles, dt);
-            
-            p.vx *= 0.90f; // Friction
-            p.vy *= 0.90f;
-            p.x += p.vx;
-            p.y += p.vy;
+        // --- Physics Update ---
+        for (auto& p1 : particles) {
+            for (const auto& p2 : particles) {
+                ApplyForce(p1, p2, dt);
+            }
+
+            // Friction/Damping (prevents infinite acceleration)
+            p1.vx *= 0.85f;
+            p1.vy *= 0.85f;
+
+            p1.x += p1.vx;
+            p1.y += p1.vy;
+
+            // Soft boundaries (wrap around like Torus)
+            if (p1.x < 0) p1.x = WIDTH; if (p1.x > WIDTH) p1.x = 0;
+            if (p1.y < 0) p1.y = HEIGHT; if (p1.y > HEIGHT) p1.y = 0;
         }
 
-        // Render
-        SDL_SetRenderDrawColor(renderer, 5, 5, 10, 255);
+        // --- Render ---
+        SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
         SDL_RenderClear(renderer);
-
-        // Optional: Draw the "Petri Dish" boundary (uncomment to see the pad)
-        // SDL_SetRenderDrawColor(renderer, 20, 20, 30, 255);
-        // SDL_FRect marginRect = {PADDING, PADDING, windowWidth - PADDING*2, windowHeight - PADDING*2};
-        // SDL_RenderRect(renderer, &marginRect);
 
         for (const auto& p : particles) {
             SDL_SetRenderDrawColor(renderer, palette[p.color].r, palette[p.color].g, palette[p.color].b, 255);
@@ -139,8 +124,6 @@ int main(int argc, char* argv[]) {
         SDL_RenderPresent(renderer);
     }
 
-    SDL_DestroyRenderer(renderer);
-    SDL_DestroyWindow(window);
     SDL_Quit();
     return 0;
 }
